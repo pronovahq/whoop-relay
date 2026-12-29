@@ -40,12 +40,12 @@ After a new deploy, already-connected clients can take up to an hour to see new 
 | `get_strain` | Day strain (see freshness note below) |
 | `get_profile` | User profile |
 | `daily_report` | Combined daily summary |
-| `trend` | Metric trend over a date range |
-| `sync_now` | Live fetch from the WHOOP API, budget-permitting |
+| `trend` | Metric trend over a date range (single `metric` or multi-metric `metrics`) |
+| `sync_now` | State-changing: live fetch from the WHOOP API, budget-permitting, updating D1 |
 | `show_dashboard` | Interactive dashboard rendered in the chat (MCP Apps) |
-| `disconnect_whoop` | Destructive: revokes WHOOP access, deletes every stored record, revokes the connector grant. Requires `confirm="DELETE MY WHOOP DATA"` |
+| `disconnect_whoop` | Destructive: deletes every stored record, clears tokens, revokes the connector grant, and attempts upstream WHOOP revocation (reporting whether confirmed). Requires `confirm="DELETE MY WHOOP DATA"` |
 
-All tools read D1 except `sync_now` (live fetch, budget-permitting). Cycles/strain have no webhooks upstream — strain freshness comes from recovery-event piggybacks, the 6h cron, and `sync_now`. `show_dashboard` is read-only (`readOnlyHint`) and takes an optional `panels` subset, date range, and granularity.
+Eight tools (`get_recovery`, `get_sleep`, `get_workouts`, `get_strain`, `get_profile`, `daily_report`, `trend`, and `show_dashboard`) are read-only (`readOnlyHint`) and read D1 with zero WHOOP API quota. Two tools change state: `sync_now` fetches live data from the WHOOP API (budget-permitting) and upserts D1, and `disconnect_whoop` permanently deletes all stored user data, clears tokens, revokes connector grants, and reports whether upstream WHOOP access revocation was confirmed, not attempted, or attempted without confirmation. Cycles/strain have no webhooks upstream — strain freshness comes from recovery-event piggybacks, the 6h cron, and `sync_now`. Range reads (`get_recovery`, `get_sleep`, `get_workouts`, `get_strain`) accept optional `limit`, `cursor` (pass the same explicit `start`, `end`, and filters when continuing with `pagination.next_cursor`), and `detail` (`"full"` | `"summary"`) for bounded paging, and `show_dashboard` takes an optional `panels` subset, date range, granularity, `payload_scope` (`"all"` | `"panels"`), and `workouts_limit`.
 
 ## Live dashboard
 

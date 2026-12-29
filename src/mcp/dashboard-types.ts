@@ -56,6 +56,26 @@ export interface FreshnessRow {
   synced_at: string | null; // ISO-8601
 }
 
+export const DASHBOARD_SERIES_KEYS = ["recovery", "sleep", "strain", "workouts"] as const;
+export type DashboardSeriesKey = (typeof DASHBOARD_SERIES_KEYS)[number];
+export type DashboardPayloadScope = "all" | "panels";
+
+export interface DashboardWorkoutCoverage {
+  returned: number;
+  total_in_range: number;
+  has_more: boolean;
+  limit: number;
+  covered_dates: { earliest: string; latest: string } | null;
+  continuation: string;
+}
+
+export interface DashboardCoverage {
+  payload_scope: DashboardPayloadScope;
+  included_series: DashboardSeriesKey[];
+  omitted_series: DashboardSeriesKey[];
+  workouts?: DashboardWorkoutCoverage;
+}
+
 export interface DashboardPayload {
   range: { start: string; end: string; granularity: "day" | "week" };
   panels: PanelId[];
@@ -65,6 +85,8 @@ export interface DashboardPayload {
   workouts: WorkoutRow[];
   stats: { current: WindowStats; previous: WindowStats };
   freshness: FreshnessRow[];
+  // Present only when opt-in payload scoping or workout bounding is requested.
+  coverage?: DashboardCoverage;
   // Set only by the authenticated /dashboard page injection — switches the UI
   // into web mode (range controls navigate via URL query params).
   web?: boolean;

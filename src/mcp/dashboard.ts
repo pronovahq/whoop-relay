@@ -43,10 +43,21 @@ export function registerDashboard(server: McpServer, env: Env, uid: number, orig
         panels: z
           .array(z.enum(PANEL_IDS))
           .optional()
-          .describe("Subset of panels to show. Omit for the full dashboard.")
+          .describe("Subset of panels to show. Omit for the full dashboard."),
+        payload_scope: z
+          .enum(["all", "panels"])
+          .optional()
+          .describe("Opt-in: 'panels' loads only series needed by selected panels and adds coverage."),
+        workouts_limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe("Opt-in cap on returned workouts (1-200, most recent) with coverage metadata.")
       }),
       outputSchema: dashboardPayloadSchema,
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       _meta: {
         ui: { resourceUri: DASHBOARD_UI_URI },
         // Legacy key for hosts predating _meta.ui (mirrors ext-apps normalization)

@@ -288,9 +288,21 @@ async function changeRange(start: string, end: string): Promise<void> {
   if (!app || !payload) return;
   status("Loading…");
   try {
+    const args: Record<string, unknown> = payload.coverage
+      ? {
+          start,
+          end,
+          granularity: payload.range.granularity,
+          panels: payload.panels,
+          payload_scope: payload.coverage.payload_scope,
+          ...(payload.coverage.workouts?.limit != null
+            ? { workouts_limit: payload.coverage.workouts.limit }
+            : {})
+        }
+      : { start, end, panels: payload.panels };
     const result = await app.callServerTool({
       name: "show_dashboard",
-      arguments: { start, end, panels: payload.panels }
+      arguments: args
     });
     if (result.isError) {
       status("Could not load that range — try again.");
