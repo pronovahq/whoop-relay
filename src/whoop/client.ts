@@ -35,12 +35,17 @@ export interface CollectionParams {
   limit?: number;
 }
 
-async function whoopFetch(
+export type RevokeAccessResult =
+  | { status: "confirmed"; httpStatus: number }
+  | { status: "accepted"; httpStatus: 202 }
+  | null;
+
+async function whoopRequest(
   token: string,
   path: string,
   params?: CollectionParams,
   method: "GET" | "DELETE" = "GET"
-): Promise<Record<string, unknown> | null> {
+): Promise<Response | null> {
   const url = new URL(API_BASE + path);
   if (params?.start) url.searchParams.set("start", params.start);
   if (params?.end) url.searchParams.set("end", params.end);
@@ -74,8 +79,18 @@ async function whoopFetch(
   }
   if (res.status === 401 || res.status === 403) throw new UnauthorizedError(res.status);
   if (res.status === 404) return null;
-  if (res.status === 204) return {};
   if (!res.ok) throw new WhoopApiError(`WHOOP ${method} ${path} -> ${res.status}`, res.status);
+  return res;
+}
+
+async function whoopFetch(
+  token: string,
+  path: string,
+  params?: CollectionParams
+): Promise<Record<string, unknown> | null> {
+  const res = await whoopRequest(token, path, params, "GET");
+  if (!res) return null;
+  if (res.status === 204) return {};
   return (await res.json()) as Record<string, unknown>;
 }
 
@@ -99,6 +114,18 @@ export const whoop = {
   bodyMeasurement: (token: string) => whoopFetch(token, "/user/measurement/body"),
 
   // Offboarding: revokes the token upstream; WHOOP then stops sending the
-  // user's webhooks.
-  revokeAccess: (token: string) => whoopFetch(token, "/user/access", undefined, "DELETE")
+  // user's webhooks. Empty 200/204 bodies confirm completion; 202 is accepted
+  // without confirming completion.
+  revokeAccess: async (token: string): Promise<RevokeAccessResult> => {
+    const res = await whoopRequest(token, "/user/access", undefined, "DELETE");
+    if (!res) return null;
+    if (res.status === 204) return { status: "confirmed", httpStatus: 204 };
+    if (res.status === 202) return { status: "accepted", httpStatus: 202 };
+    if (res.status !== 200) {
+      throw new WhoopApiError(`WHOOP DELETE /user/access -> ${res.status}`, res.status);
+    }
+    const text = await res.text();
+    if (text.trim()) JSON.parse(text);
+    return { status: "confirmed", httpStatus: 200 };
+  }
 };
